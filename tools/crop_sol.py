@@ -19,6 +19,24 @@ RE_ANS = re.compile(r"^[①②③④⑤]$|^\d{1,3}$")
 PUA = str.maketrans("", "1234567890=+-()")
 
 
+def full_intent(intent, text):
+    """[출제의도]가 두 줄로 접히면 첫 줄만 잡힌다('…활용하여 문') → 해설 글자에서 '…기'·'…다.'로 끝나는 낱말까지 이어 붙인다."""
+    intent = (intent or "").strip()
+    if not intent or re.search(r"(기|다|\.)$", intent) or not text:
+        return intent
+    i = text.find(intent)
+    if i < 0:
+        return intent
+    out = []
+    for w in text[i + len(intent):].split()[:6]:
+        out.append(w)
+        if re.search(r"(기|다|\.)$", w): break
+    else:
+        return intent
+    sep = " " if re.search(r"[여를을의과와고서로]$", intent) else ""   # 낱말 중간에서 접혔으면 붙이고(문+제해결하기), 조사·어미 뒤면 띄운다
+    return intent + sep + " ".join(out)
+
+
 def answers(page, n_max=50, numeric_from=None):
     """1쪽 글자를 차례로 훑어 '번호 정답' 쌍을 1번부터 모은다. 표가 몇 줄·몇 블록으로 나뉘어도 된다.
     숫자 정답은 numeric_from(수학 단답형 22번) 이상에서만 받는다 — 쪽번호 "1 16" 같은 숫자 쌍을 정답으로 오인하지 않게."""
@@ -98,7 +116,8 @@ def crop(pdf, folder, zoom=2.5):
                 shared[no] = (files, text)
             elif no in by_no:
                 sf, st = shared.get(no, ([], ""))
-                by_no[no].update({"intent": seg["intent"], "sol_images": sf + files, "sol_text": " ".join((st + " " + text).split())})
+                st_all = " ".join((st + " " + text).split())
+                by_no[no].update({"intent": full_intent(seg["intent"], st_all), "sol_images": sf + files, "sol_text": st_all})
     for no, a in ans.items():
         if no in by_no:
             by_no[no]["answer"] = a

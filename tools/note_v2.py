@@ -18,7 +18,7 @@ TAGS = {
     "화법·작문": ["문제의 조건을 빠뜨림", "자료 활용 방식 오해", "발화 의도·맥락 오독", "고쳐쓰기 기준 혼동", "시간 부족"],
     "문법": ["개념을 모름", "개념 둘을 혼동", "개념은 아는데 예시 적용 실패", "<보기> 설명을 잘못 읽음"],
     "국어": ["지문 오독", "선지 오독", "<보기> 적용 실패", "개념 부족", "시간 부족", "찍음"],
-    "수학": ["문제 읽기(조건 누락)", "무엇을 구하는지 오해", "식 세우기 실패", "계산·절차 실수", "답 표기(단답형)", "개념 모름", "공식 혼동", "시간 부족"],
+    "수학": ["조건을 빠뜨리거나 잘못 읽음", "무엇을 구하는지 오해", "개념·공식을 모름/혼동", "첫 발상(식 세우기)을 못 함", "중간 변형·절차에서 막힘", "계산 실수", "답 표기(단답형·단위·조건 확인)", "시간 부족·풀다 포기"],
     "영어": ["어휘: 핵심 단어 뜻을 모름", "구문: 긴 문장 구조를 못 봄", "논리: 주제·흐름을 놓침", "선지 덫: 부분 일치·과장", "유형 전략 없음(빈칸·순서·삽입·어법)", "시간 부족·대충 읽음"],
     "사회": ["개념 혼동", "사례→개념 연결 실패", "자료(표·그래프) 해석 실패", "보기 ㄱㄴㄷ 중 하나 오판", "사상가·관점 혼동", "시간 부족"],
     "과학": ["개념 모름", "개념 혼동", "자료·실험 해석 실패", "계산·단위 실수", "보기 ㄱㄴㄷ 중 하나 오판", "조건(단, ~) 누락"],
@@ -77,6 +77,8 @@ ol.cause{columns:2;column-gap:8mm;margin:0;padding-left:0;list-style:none;font-s
 .chk{font-size:11.5px;line-height:1.7} .chk div{border-bottom:1px dotted #cbd5e1} .chk u{display:inline-block;min-width:9mm;border-bottom:1px solid #777;text-decoration:none}
 table.voc td{height:9mm} .box ol.cause{columns:1} .box .sec{margin:4px 0 2px}
 .pg[data-en]>*:not(.ebs){flex-shrink:0} .pg[data-en] .ebs{flex:1 1 auto;min-height:18mm;margin-top:5px}   /* 그림·표는 줄어들지 않고(넘쳐야 paginateEn이 옮긴다), EBS 칸만 남는 자리에 맞춤 */
+.pg[data-math]>*:not(.grow){flex-shrink:0} .pg[data-math] .grow{flex:1 1 auto;min-height:12mm}   /* 수학: 그림·표는 그대로, 풀이 칸·EBS 칸이 남는 자리를 채운다 */
+.sol{display:flex;gap:4mm;align-items:flex-start;margin-top:3px} .sol img{width:91mm;max-height:158mm;object-fit:contain;object-position:top left;display:block} table.sim td{height:8mm}
 table.snt td{vertical-align:top;text-align:left;padding:2px 5px} table.snt td.n{width:7mm;text-align:center;color:#6b7280} table.snt td.en{font-family:Georgia,"Times New Roman",serif;font-size:10.5px;line-height:1.35} table.snt td.ko{height:9mm;background:#fbfcfe}
 """
 
@@ -107,9 +109,9 @@ def build(folder, wrong, mine=None, sid="", name="", out=None, units=None, leap=
         head = (f"<h1>{title} 오답노트 — 1등급 업</h1><div class=sub>내 원점수 {num(leap['my_score'])}점 · <b>{leap['my_grade']}등급</b> → 목표 <b>{leap['target_grade']}등급</b> (기준 집단 {leap['ref_n']}명). "
                 f"기준 집단은 대부분 맞히는데 내가 틀린 문항 {len(wrong)}개를 그 정답률 순으로 모았다. 이 문항들을 잡으면 한 등급이 오른다.</div>")
     else:
-        what = '읽기가 끊긴 곳을 찾고, 지문을 해석하고, 단어를 정리하고' if subj == '영어' else '선지별로 왜 맞고 틀리는지 적고'
+        what = '읽기가 끊긴 곳을 찾고, 지문을 해석하고, 단어를 정리하고' if subj == '영어' else ('조건과 구하는 것을 정리하고, 막힌 지점을 찾고, 해설과 비교해 결정적 단서를 적고, 유사 문항을 풀어 보고' if subj == '수학' else '선지별로 왜 맞고 틀리는지 적고')
         head = f"<h1>{title} 오답노트</h1><div class=sub>오답 {len(wrong)}문항{' (듣기 제외)' if subj == '영어' else ''} · 문항마다 한 쪽: {what}, 원인 유형을 고르고, 해설과 EBS 강의 내용을 내 말로 정리한다.</div>"
-    sheet = subj == "영어"   # 한 문항 = 한 장(양면). 표지·지문 쪽은 짝수로 맞춰 문항이 늘 앞면에서 시작하게 한다
+    sheet = subj in ("영어", "수학")   # 한 문항 = 한 장(양면). 표지·지문 쪽은 짝수로 맞춰 문항이 늘 앞면에서 시작하게 한다
     BLANK = "<div class=pg><div class=sub>메모</div></div>"
     cover = (f"<div class=pg><div class=who>학년/반/번호 <span>{html.escape(sid)}</span> 이름 <span>{html.escape(name)}</span></div>{head}"
              f"<table><tr><th>번호</th><th class=l>영역</th><th>배점</th><th>전국 정답률</th>{refcol}<th>내 답</th><th>정답</th><th>그때 확신도</th><th>원인 번호</th></tr>{rows}</table>"
@@ -131,6 +133,8 @@ def build(folder, wrong, mine=None, sid="", name="", out=None, units=None, leap=
         cause = "".join(f"<li>□ {i + 1}. {html.escape(t)}</li>" for i, t in enumerate(tags_of(no)))
         if subj == "영어":
             return card_en(no, q, meta, nat, psg, imgs, ans, my, choices, cause)
+        if subj == "수학":
+            return card_math(no, q, meta, nat, imgs, ans, my, cause)
         return (f"<div class=pg><div class=hd>{no}번 <span class=tag>{num(q.get('points'))}점 · {meta}{nat}</span>{psg}"
                 f"<span class=ans>내 답<b>{my or '&nbsp;'}</b> 정답<b>{ans or '&nbsp;'}</b></span></div>"
                 f"<div class=top><div class=qimg>{imgs}</div><div class=box><div class=t>해설 정리<small>해설지를 읽고 핵심 근거·개념을 내 말로</small></div><div class=lines>{'<i></i>' * 12}</div></div></div>{choices}"
@@ -160,6 +164,36 @@ def build(folder, wrong, mine=None, sid="", name="", out=None, units=None, leap=
         # 앞면: 문항 + 읽기 점검 + 문장 전부. 넘치는 문장은 paginateEn()(브라우저)이 실제 높이를 재서 뒷면 맨 위로 옮긴다. 뒷면: (이어서) + 단어·관용어 + EBS
         return (hd().replace("<div class=pg>", f"<div class=pg data-en=1 data-q={no}>", 1) + top + tbl + "</div>"
                 + hd(" · 단어·관용어 / EBS").replace("<div class=pg>", f"<div class=pg data-en=1 data-back=1 data-q={no}>", 1) + tail + "</div>")
+
+    def card_math(no, q, meta, nat, imgs, ans, my, cause):
+        """수학. 앞면: 문항 그림 | 문제 분석(조건·구하는 것·쓰인 개념·막힌 지점)·확신도·원인 → 내 풀이 다시 쓰기(큰 칸).
+        뒷면: 해설 풀이 그림(길면 두 단으로 재배치한 sol_flow) + 해설과 비교(결정적 단서·갈라진 줄·왜 그 발상을 못 했나·다시 풀기 판정) → 유사 문항 → EBS.
+        근거: Newman 오류 단계 + 수학 교사 의견(조건 파악·개념·실수 이유·막힌 지점·결정적 단서·유사 문항) — docs/오답노트_양식_제안.md 4-2"""
+        hd = lambda tag="": (f"<div class=pg data-math=1 data-q={no}><div class=hd>{no}번 <span class=tag>{num(q.get('points'))}점 · {meta}{nat}{tag}</span>"
+                             f"<span class=ans>내 답<b>{my or '&nbsp;'}</b> 정답<b>{ans or '&nbsp;'}</b></span></div>")
+        chk = ("<div class=chk><div>① 주어진 조건 (기호·식으로 다시 쓰기 · 숨은 조건도)</div><div>&nbsp;</div><div>&nbsp;</div>"
+               "<div>② 구하는 것</div><div>&nbsp;</div>"
+               "<div>③ 쓰인 개념·공식 (해설 첫 줄의 출제의도 참고)</div><div>&nbsp;</div>"
+               "<div>④ 막힌 지점: ○조건 해석 ○첫 발상(식 세우기) ○중간 변형 ○계산 ○답 표기</div><div>&nbsp;→ 어디서: <u style='min-width:45mm'></u></div></div>")
+        front = (hd() + f"<div class=top><div class=qimg>{imgs}</div><div class=box><div class=t>문제 분석<small>조건을 분명히, 어디서 막혔는지</small></div>{chk}"
+                 f"<div class=conf><b style='color:#1e3a5f'>그때 확신도</b> &nbsp;<span>○ 확신</span><span>○ 반반</span><span>○ 찍음</span></div>"
+                 f"<div class=sec>원인 유형 <small>✓ 2개까지 · 표지에 옮겨 적기 · '실수'라고만 쓰지 않기</small></div><ol class=cause>{cause}</ol></div></div>"
+                 "<div class='boxes grow'><div class=box><div class=t>내 풀이 다시 쓰기<small>답을 가리고 다시 푼다 · 막힌 곳에 ★ · 끝까지 못 가면 어디까지 갔는지 남긴다</small></div><div class=lines>" + "<i></i>" * 14 + "</div></div></div></div>")
+        sols = q.get("sol_flow") or q.get("sol_images") or []
+        n = len(sols)
+        w = f" style='width:{186 / n:.0f}mm'" if n > 2 else ""   # ponytail: 해설이 세 단을 넘으면 폭을 줄여 넣는다(글씨가 작아짐) — 자주 나오면 두 쪽으로 나누기
+        simgs = "".join(f'<img src="{f}"{w}>' for f in sols)
+        cmp = ("<div class=box><div class=t>해설과 비교<small>내 풀이와 해설이 갈라진 곳</small></div><div class=chk>"
+               "<div>① 해결의 결정적 단서: 조건 <u style='min-width:22mm'></u> 을 보고 → <u style='min-width:30mm'></u></div><div>&nbsp;</div>"
+               "<div>② 갈라진 곳: 해설 <u></u>번째 줄 · 거기서 쓴 개념 <u style='min-width:28mm'></u></div>"
+               "<div>③ 왜 그 발상을 못 했나 / 왜 그렇게 계산했나</div><div>&nbsp;</div><div>&nbsp;</div>"
+               "<div>④ 답 가리고 다시 풀기: ○맞음 → 실수형(절차·계산 점검) ○틀림 → 개념·방법형(개념부터)</div></div></div>")
+        solrow = f"<div class=sol>{simgs}{cmp if n == 1 else ''}</div>" + (f"<div class=boxes style='flex:none'>{cmp}</div>" if n != 1 else "")
+        sim = ("<div class=sec>유사 문항 <small>같은 개념·같은 발상을 쓰는 문항을 찾아 풀어 본다 (기출 연도·월·번호, 교재 쪽)</small></div>"
+               "<table class=sim><tr><th class=l style='width:42%'>출처</th><th style='width:18mm'>푼 날</th><th style='width:26mm'>결과</th><th class=l>메모 (막힌 곳이 같았나)</th></tr>" + "<tr><td></td><td></td><td>○맞음 ○틀림</td><td></td></tr>" * 3 + "</table>")
+        back = (hd(" · 해설과 비교") + "<div class=sec>해설 풀이 <small>답을 가리고 다시 푼 뒤에 본다 · 내 풀이와 갈라진 줄에 ★</small></div>" + solrow + sim
+                + "<div class='boxes grow'><div class=box><div class=t>EBS 오답 강의 정리<small>강의에서 짚은 포인트 · 내가 몰랐던 것</small></div><div class=lines>" + "<i></i>" * 6 + "</div></div></div></div>")
+        return front + back
 
     body, done = [], set()
     for no in wrong:
