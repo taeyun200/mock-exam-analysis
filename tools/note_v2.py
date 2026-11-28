@@ -78,6 +78,7 @@ ol.cause{columns:2;column-gap:8mm;margin:0;padding-left:0;list-style:none;font-s
 table.voc td{height:9mm} .box ol.cause{columns:1} .box .sec{margin:4px 0 2px}
 .pg[data-en]>*:not(.ebs){flex-shrink:0} .pg[data-en] .ebs{flex:1 1 auto;min-height:18mm;margin-top:5px}   /* 그림·표는 줄어들지 않고(넘쳐야 paginateEn이 옮긴다), EBS 칸만 남는 자리에 맞춤 */
 .pg[data-math]>*:not(.grow){flex-shrink:0} .pg[data-math] .grow{flex:1 1 auto;min-height:12mm}   /* 수학: 그림·표는 그대로, 풀이 칸·EBS 칸이 남는 자리를 채운다 */
+.half{display:flex;gap:4mm;margin-top:5px} .half>div{width:91mm;flex:none;display:flex;flex-direction:column;min-height:0} .half .L img{width:91mm;max-height:125mm;object-fit:contain;object-position:top left;display:block} .half .L .box{margin-top:auto;flex:none}   /* 분석 상자는 왼쪽 단 바닥에 붙이고, 문항 아래 남는 자리는 메모 공간 */ .half .R .box{flex:1}   /* 수학 앞면: 왼쪽 문항+분석, 오른쪽 풀이 */
 .sol{display:flex;gap:4mm;align-items:flex-start;margin-top:3px} .sol img{width:91mm;max-height:158mm;object-fit:contain;object-position:top left;display:block} table.sim td{height:8mm}
 table.snt td{vertical-align:top;text-align:left;padding:2px 5px} table.snt td.n{width:7mm;text-align:center;color:#6b7280} table.snt td.en{font-family:Georgia,"Times New Roman",serif;font-size:10.5px;line-height:1.35} table.snt td.ko{height:9mm;background:#fbfcfe}
 """
@@ -175,10 +176,11 @@ def build(folder, wrong, mine=None, sid="", name="", out=None, units=None, leap=
                "<div>② 구하는 것</div><div>&nbsp;</div>"
                "<div>③ 쓰인 개념·공식 (해설 첫 줄의 출제의도 참고)</div><div>&nbsp;</div>"
                "<div>④ 막힌 지점: ○조건 해석 ○첫 발상(식 세우기) ○중간 변형 ○계산 ○답 표기</div><div>&nbsp;→ 어디서: <u style='min-width:45mm'></u></div></div>")
-        front = (hd() + f"<div class=top><div class=qimg>{imgs}</div><div class=box><div class=t>문제 분석<small>조건을 분명히, 어디서 막혔는지</small></div>{chk}"
+        # 앞면을 좌우 절반으로: 왼쪽 문항 스크랩 + 문제 분석, 오른쪽은 학생 풀이 칸 (2026-11-28 수학 교사 요청)
+        front = (hd() + f"<div class='half grow'><div class=L>{imgs}<div class=box><div class=t>문제 분석<small>조건을 분명히, 어디서 막혔는지</small></div>{chk}"
                  f"<div class=conf><b style='color:#1e3a5f'>그때 확신도</b> &nbsp;<span>○ 확신</span><span>○ 반반</span><span>○ 찍음</span></div>"
-                 f"<div class=sec>원인 유형 <small>✓ 2개까지 · 표지에 옮겨 적기 · '실수'라고만 쓰지 않기</small></div><ol class=cause>{cause}</ol></div></div>"
-                 "<div class='boxes grow'><div class=box><div class=t>내 풀이 다시 쓰기<small>답을 가리고 다시 푼다 · 막힌 곳에 ★ · 끝까지 못 가면 어디까지 갔는지 남긴다</small></div><div class=lines>" + "<i></i>" * 14 + "</div></div></div></div>")
+                 f"<div class=sec>원인 유형 <small>✓ 2개까지 · '실수'라고만 쓰지 않기</small></div><ol class=cause>{cause}</ol></div></div>"
+                 "<div class=R><div class=box><div class=t>내 풀이<small>답을 가리고 다시 푼다 · 막힌 곳에 ★ · 끝까지 못 가면 어디까지 갔는지 남긴다</small></div><div class=lines>" + "<i></i>" * 28 + "</div></div></div></div></div>")
         sols = q.get("sol_flow") or q.get("sol_images") or []
         n = len(sols)
         w = f" style='width:{186 / n:.0f}mm'" if n > 2 else ""   # ponytail: 해설이 세 단을 넘으면 폭을 줄여 넣는다(글씨가 작아짐) — 자주 나오면 두 쪽으로 나누기
