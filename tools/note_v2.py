@@ -5,7 +5,7 @@
 구성: 표지 → 세트 지문 페이지(국어·영어) → 문항 1개 = 1쪽(문항 그림 · 선지별 정리 · 확신도 · 원인 목록 · 해설 정리 · EBS 강의 정리) → 시험 성찰
 인쇄: 모든 쪽이 A4 고정 크기(186×270mm, 넘치면 잘림)라 PDF 저장 시 밀리지 않는다. 브라우저 인쇄 여백은 '기본'으로 둘 것.
 """
-import json, os, sys, html
+import json, os, re, sys, html
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reflow import reflow
@@ -79,7 +79,7 @@ table.voc td{height:9mm} .box ol.cause{columns:1} .box .sec{margin:4px 0 2px}
 .pg[data-en]>*:not(.ebs){flex-shrink:0} .pg[data-en] .ebs{flex:1 1 auto;min-height:18mm;margin-top:5px}   /* 그림·표는 줄어들지 않고(넘쳐야 paginateEn이 옮긴다), EBS 칸만 남는 자리에 맞춤 */
 .pg[data-math]>*:not(.grow){flex-shrink:0} .pg[data-math] .grow{flex:1 1 auto;min-height:12mm}   /* 수학: 그림·표는 그대로, 풀이 칸·EBS 칸이 남는 자리를 채운다 */
 .half{display:flex;gap:4mm;margin-top:5px} .half>div{width:91mm;flex:none;display:flex;flex-direction:column;min-height:0} .half .L img{width:91mm;max-height:125mm;object-fit:contain;object-position:top left;display:block} .half .L .box{margin-top:auto;flex:none}   /* 분석 상자는 왼쪽 단 바닥에 붙이고, 문항 아래 남는 자리는 메모 공간 */ .half .R .box{flex:1}   /* 수학 앞면: 왼쪽 문항+분석, 오른쪽 풀이 */
-.sol{display:flex;gap:4mm;align-items:flex-start;margin-top:3px} .sol img{width:91mm;max-height:158mm;object-fit:contain;object-position:top left;display:block} table.sim td{height:8mm}
+.sol{display:flex;gap:4mm;align-items:flex-start;margin-top:3px} .sol img{width:91mm;max-height:158mm;object-fit:contain;object-position:top left;display:block} table.sim td{height:8mm} table.soc td{height:17mm} table.soc5 td{height:13mm} table.soc td.w,table.soc5 td.w{vertical-align:top}   /* 사회·과학 정리 칸은 넉넉히 */
 table.snt td{vertical-align:top;text-align:left;padding:2px 5px} table.snt td.n{width:7mm;text-align:center;color:#6b7280} table.snt td.en{font-family:Georgia,"Times New Roman",serif;font-size:10.5px;line-height:1.35} table.snt td.ko{height:9mm;background:#fbfcfe}
 """
 
@@ -110,7 +110,7 @@ def build(folder, wrong, mine=None, sid="", name="", out=None, units=None, leap=
         head = (f"<h1>{title} 오답노트 — 1등급 업</h1><div class=sub>내 원점수 {num(leap['my_score'])}점 · <b>{leap['my_grade']}등급</b> → 목표 <b>{leap['target_grade']}등급</b> (기준 집단 {leap['ref_n']}명). "
                 f"기준 집단은 대부분 맞히는데 내가 틀린 문항 {len(wrong)}개를 그 정답률 순으로 모았다. 이 문항들을 잡으면 한 등급이 오른다.</div>")
     else:
-        what = '읽기가 끊긴 곳을 찾고, 지문을 해석하고, 단어를 정리하고' if subj == '영어' else ('조건과 구하는 것을 정리하고, 막힌 지점을 찾고, 해설과 비교해 결정적 단서를 적고, 유사 문항을 풀어 보고' if subj == '수학' else '선지별로 왜 맞고 틀리는지 적고')
+        what = '읽기가 끊긴 곳을 찾고, 지문을 해석하고, 단어를 정리하고' if subj == '영어' else ('선지(보기 ㄱㄴㄷ)마다 왜 옳고 그른지 근거를 적고, 헷갈린 개념 둘을 나란히 놓고' if subj == '사회' else ('선지(보기 ㄱㄴㄷ)마다 왜 옳고 그른지 근거를 적고, 자료·실험에서 읽어야 했던 값과 쓰인 원리를 적고' if subj == '과학' else ('조건과 구하는 것을 정리하고, 막힌 지점을 찾고, 해설과 비교해 결정적 단서를 적고, 유사 문항을 풀어 보고' if subj == '수학' else '선지별로 왜 맞고 틀리는지 적고')))
         head = f"<h1>{title} 오답노트</h1><div class=sub>오답 {len(wrong)}문항{' (듣기 제외)' if subj == '영어' else ''} · 문항마다 한 쪽: {what}, 원인 유형을 고르고, 해설과 EBS 강의 내용을 내 말로 정리한다.</div>"
     sheet = subj in ("영어", "수학")   # 한 문항 = 한 장(양면). 표지·지문 쪽은 짝수로 맞춰 문항이 늘 앞면에서 시작하게 한다
     BLANK = "<div class=pg><div class=sub>메모</div></div>"
@@ -136,6 +136,8 @@ def build(folder, wrong, mine=None, sid="", name="", out=None, units=None, leap=
             return card_en(no, q, meta, nat, psg, imgs, ans, my, choices, cause)
         if subj == "수학":
             return card_math(no, q, meta, nat, imgs, ans, my, cause)
+        if subj in ("사회", "과학"):
+            return card_soc(no, q, meta, nat, imgs, ans, my, cause)
         return (f"<div class=pg><div class=hd>{no}번 <span class=tag>{num(q.get('points'))}점 · {meta}{nat}</span>{psg}"
                 f"<span class=ans>내 답<b>{my or '&nbsp;'}</b> 정답<b>{ans or '&nbsp;'}</b></span></div>"
                 f"<div class=top><div class=qimg>{imgs}</div><div class=box><div class=t>해설 정리<small>해설지를 읽고 핵심 근거·개념을 내 말로</small></div><div class=lines>{'<i></i>' * 12}</div></div></div>{choices}"
@@ -165,6 +167,39 @@ def build(folder, wrong, mine=None, sid="", name="", out=None, units=None, leap=
         # 앞면: 문항 + 읽기 점검 + 문장 전부. 넘치는 문장은 paginateEn()(브라우저)이 실제 높이를 재서 뒷면 맨 위로 옮긴다. 뒷면: (이어서) + 단어·관용어 + EBS
         return (hd().replace("<div class=pg>", f"<div class=pg data-en=1 data-q={no}>", 1) + top + tbl + "</div>"
                 + hd(" · 단어·관용어 / EBS").replace("<div class=pg>", f"<div class=pg data-en=1 data-back=1 data-q={no}>", 1) + tail + "</div>")
+
+    def card_soc(no, q, meta, nat, imgs, ans, my, cause):
+        """통합사회 — 국어와 같은 한 쪽 구성이되 선지를 하나하나 뜯는다. 문항 그림 | 개념 점검(핵심 개념·자료에서 읽을 것·헷갈린 개념 둘 나란히)·확신도·원인 →
+        <보기> ㄱㄴㄷ 문항은 항목별 O/X + 이유, 5지선다는 선지별 맞는/틀린 이유(틀린 낱말에 ○) → EBS. docs/오답노트_양식_제안.md 4-4"""
+        txt = q.get("text", "")
+        if subj == "과학":   # 통합과학: 개념·원리 + 자료·실험 읽기(변인·수치·단위) + 식 한 줄
+            chk = ("<div class=chk><div>① 이 문항의 핵심 개념·원리 (법칙·공식·반응·과정)</div><div>&nbsp;</div><div>&nbsp;</div>"
+                   "<div>② 자료·실험에서 읽어야 했던 것 (변인 · 표·그래프의 수치와 단위 · 장치)</div><div>&nbsp;</div>"
+                   "<div>③ 계산 문항이면 쓴 식과 단위 한 줄 / 아니면 헷갈린 개념 둘: <u style='min-width:16mm'></u> vs <u style='min-width:16mm'></u></div><div>&nbsp;</div></div>")
+        else:
+            chk = ("<div class=chk><div>① 이 문항의 핵심 개념 (사상가·관점·제도·원리)</div><div>&nbsp;</div><div>&nbsp;</div>"
+                   "<div>② 자료에서 읽어야 했던 것 (표·그래프·지도·글의 수치·위치·낱말)</div><div>&nbsp;</div>"
+                   "<div>③ 헷갈린 개념 둘을 나란히: <u style='min-width:20mm'></u> vs <u style='min-width:20mm'></u> → 차이</div><div>&nbsp;</div></div>")
+        top = (f"<div class=top><div class=qimg>{imgs}</div><div class=box><div class=t>개념 점검<small>무엇을 묻는 문항이었나</small></div>{chk}"
+               f"<div class=conf><b style='color:#1e3a5f'>그때 확신도</b> &nbsp;<span>○ 확신</span><span>○ 반반</span><span>○ 찍음</span></div>"
+               f"<div class=sec>원인 유형 <small>✓ 2개까지 · 표지에 옮겨 적기</small></div><ol class=cause>{cause}</ol></div></div>")
+        # <보기> 항목 수: 문항 글(앞 120자뿐)과 해설 글에서 'ㄱ.' 'ㄴ.' … 을 찾아 가장 뒤 글자까지(최소 ㄱㄴㄷ). 아무것도 없는데 발문에 <보기>가 있으면 ㄱ~ㄹ
+        found = [k for k in "ㄱㄴㄷㄹㅁ" if re.search(k + r"\s*[.．]", txt + " " + q.get("sol_text", ""))]
+        n = max(3, "ㄱㄴㄷㄹㅁ".index(found[-1]) + 1) if found else (4 if re.search(r"보\s*기\s*>", txt) else 0)
+        items = list("ㄱㄴㄷㄹㅁ"[:n])
+        if items:   # <보기> ㄱㄴㄷ 문항: 번호 선지가 아니라 항목 하나하나 O/X
+            rows = "".join(f"<tr><td>{k}</td><td>○ 옳다 &nbsp; ✕ 틀리다</td><td class=w></td></tr>" for k in items)
+            tbl = (f"<div class=sec>보기 항목별 판단 <small>항목마다 O/X와 근거 · 틀린 진술은 어느 낱말이 틀렸는지(주체·개념·방향·수치) ○ 표시</small></div>"
+                   f"<table class='ch soc'><tr><th style='width:9mm'>항목</th><th style='width:30mm'>판단</th><th class=l>왜 옳은/틀린 진술인가 (자료·개념의 근거)</th></tr>{rows}"
+                   f"<tr><td colspan=3 class=w style='height:auto'>정답 {ans or '__'} 의 조합과 내 O 표시가 같은가 ○예 ○아니오 → 다르면 어느 항목에서 갈렸나: ____</td></tr></table>")
+        else:
+            kind = "적절하지 않은/틀린 것 (정답 1개가 왜 틀렸고 나머지는 왜 맞는지)" if re.search("않은|틀린", txt) else "옳은/적절한 것 (나머지 4개가 왜 틀렸는지)"
+            ch = "".join(f"<tr class='{'ok' if c == ans else ''} {'me' if c == my and c != ans else ''}'><td>{c}</td><td>{'정답' if c == ans else ('내 답' if c == my else '')}</td><td class=w></td></tr>" for c in "①②③④⑤")
+            tbl = (f"<div class=sec>선지별 정리 <small>{kind} · 틀린 선지는 어느 낱말이 틀렸는지(주체·개념·방향·수치) ○ 표시</small></div>"
+                   f"<table class='ch soc5'><tr><th style='width:9mm'>선지</th><th style='width:14mm'></th><th class=l>이 선지가 맞는/틀린 이유 (자료·개념의 근거)</th></tr>{ch}</table>")
+        return (f"<div class=pg><div class=hd>{no}번 <span class=tag>{num(q.get('points'))}점 · {meta}{nat}</span>"
+                f"<span class=ans>내 답<b>{my or '&nbsp;'}</b> 정답<b>{ans or '&nbsp;'}</b></span></div>{top}{tbl}"
+                f"<div class=boxes><div class=box><div class=t>EBS 오답 강의 정리<small>강의에서 짚은 포인트 · 내가 몰랐던 것</small></div><div class=lines>" + "<i></i>" * 6 + "</div></div></div></div>")
 
     def card_math(no, q, meta, nat, imgs, ans, my, cause):
         """수학. 앞면: 문항 그림 | 문제 분석(조건·구하는 것·쓰인 개념·막힌 지점)·확신도·원인 → 내 풀이 다시 쓰기(큰 칸).

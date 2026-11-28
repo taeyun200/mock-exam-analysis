@@ -36,7 +36,7 @@ table.voc td{height:9mm} .box ol.cause{columns:1} .box .sec{margin:4px 0 2px}
 .pg[data-en]>*:not(.ebs){flex-shrink:0} .pg[data-en] .ebs{flex:1 1 auto;min-height:18mm;margin-top:5px}   /* 그림·표는 줄어들지 않고(넘쳐야 paginateEn이 옮긴다), EBS 칸만 남는 자리에 맞춤 */
 .pg[data-math]>*:not(.grow){flex-shrink:0} .pg[data-math] .grow{flex:1 1 auto;min-height:12mm}   /* 수학: 그림·표는 그대로, 풀이 칸·EBS 칸이 남는 자리를 채운다 */
 .half{display:flex;gap:4mm;margin-top:5px} .half>div{width:91mm;flex:none;display:flex;flex-direction:column;min-height:0} .half .L img{width:91mm;max-height:125mm;object-fit:contain;object-position:top left;display:block} .half .L .box{margin-top:auto;flex:none}   /* 분석 상자는 왼쪽 단 바닥에 붙이고, 문항 아래 남는 자리는 메모 공간 */ .half .R .box{flex:1}   /* 수학 앞면: 왼쪽 문항+분석, 오른쪽 풀이 */
-.sol{display:flex;gap:4mm;align-items:flex-start;margin-top:3px} .sol img{width:91mm;max-height:158mm;object-fit:contain;object-position:top left;display:block} table.sim td{height:8mm}
+.sol{display:flex;gap:4mm;align-items:flex-start;margin-top:3px} .sol img{width:91mm;max-height:158mm;object-fit:contain;object-position:top left;display:block} table.sim td{height:8mm} table.soc td{height:17mm} table.soc5 td{height:13mm} table.soc td.w,table.soc5 td.w{vertical-align:top}   /* 사회·과학 정리 칸은 넉넉히 */
 table.snt td{vertical-align:top;text-align:left;padding:2px 5px} table.snt td.n{width:7mm;text-align:center;color:#6b7280} table.snt td.en{font-family:Georgia,"Times New Roman",serif;font-size:10.5px;line-height:1.35} table.snt td.ko{height:9mm;background:#fbfcfe} .noprint button{padding:6px 14px}
 .err{max-width:186mm;margin:40px auto;background:#fff;padding:20px;border-radius:6px;color:#b91c1c}
 </style>
@@ -78,6 +78,36 @@ function cardEn(i, q, hdOf, tagList, sents) {
   // 앞면: 문항 + 읽기 점검 + 문장 전부. 넘치는 문장은 paginateEn()이 실제 높이를 재서 다음 쪽으로 옮긴다. 뒷면: 단어·관용어 + EBS
   return hdOf('').replace('<div class=pg>', `<div class=pg data-en=1 data-q=${i.q_no}>`) + top + tbl + '</div>' +
     hdOf(' · 단어·관용어 / EBS').replace('<div class=pg>', `<div class=pg data-en=1 data-back=1 data-q=${i.q_no}>`) + tail + '</div>';
+}
+// 통합사회 — 국어와 같은 한 쪽 구성이되 선지를 하나하나 뜯는다. 문항 | 개념 점검·확신도·원인 → <보기> ㄱㄴㄷ는 항목별 O/X, 5지선다는 선지별 이유 → EBS. docs 4-4
+function cardSoc(i, q, hdOf, tagList, ans, my, subj) {
+  const txt = q.text || '';
+  const chk = subj === '과학'   // 통합과학: 개념·원리 + 자료·실험 읽기(변인·수치·단위) + 식 한 줄
+    ? `<div class=chk><div>① 이 문항의 핵심 개념·원리 (법칙·공식·반응·과정)</div><div>&nbsp;</div><div>&nbsp;</div><div>② 자료·실험에서 읽어야 했던 것 (변인 · 표·그래프의 수치와 단위 · 장치)</div><div>&nbsp;</div>` +
+      `<div>③ 계산 문항이면 쓴 식과 단위 한 줄 / 아니면 헷갈린 개념 둘: <u style="min-width:16mm"></u> vs <u style="min-width:16mm"></u></div><div>&nbsp;</div></div>`
+    : `<div class=chk><div>① 이 문항의 핵심 개념 (사상가·관점·제도·원리)</div><div>&nbsp;</div><div>&nbsp;</div><div>② 자료에서 읽어야 했던 것 (표·그래프·지도·글의 수치·위치·낱말)</div><div>&nbsp;</div>` +
+      `<div>③ 헷갈린 개념 둘을 나란히: <u style="min-width:20mm"></u> vs <u style="min-width:20mm"></u> → 차이</div><div>&nbsp;</div></div>`;
+  const top = `<div class=top><div class=qimg>${q.images.map(IMG).join('')}</div><div class=box><div class=t>개념 점검<small>무엇을 묻는 문항이었나</small></div>${chk}` +
+    `<div class=conf><b style="color:#1e3a5f">그때 확신도</b> &nbsp;<span>○ 확신</span><span>○ 반반</span><span>○ 찍음</span></div>` +
+    `<div class=sec>원인 유형 <small>✓ 2개까지 · 표지에 옮겨 적기</small></div><ol class=cause>${tagList.map((t, k) => `<li>□ ${k + 1}. ${esc(t)}</li>`).join('')}</ol></div></div>`;
+  // <보기> 항목 수: 문항 글(앞 120자뿐)과 해설 글에서 'ㄱ.' 'ㄴ.' … 을 찾아 가장 뒤 글자까지(최소 ㄱㄴㄷ). 아무것도 없는데 발문에 <보기>가 있으면 ㄱ~ㄹ
+  const pool = txt + ' ' + (q.sol_text || '');
+  const found = [...'ㄱㄴㄷㄹㅁ'].filter(k => new RegExp(k + '\\s*[.．]').test(pool));
+  const n = found.length ? Math.max(3, 'ㄱㄴㄷㄹㅁ'.indexOf(found[found.length - 1]) + 1) : (/보\s*기\s*>/.test(txt) ? 4 : 0);
+  const items = [...'ㄱㄴㄷㄹㅁ'.slice(0, n)];
+  let tbl;
+  if (items.length) {   // <보기> ㄱㄴㄷ 문항: 번호 선지가 아니라 항목 하나하나 O/X
+    tbl = `<div class=sec>보기 항목별 판단 <small>항목마다 O/X와 근거 · 틀린 진술은 어느 낱말이 틀렸는지(주체·개념·방향·수치) ○ 표시</small></div>` +
+      `<table class="ch soc"><tr><th style="width:9mm">항목</th><th style="width:30mm">판단</th><th class=l>왜 옳은/틀린 진술인가 (자료·개념의 근거)</th></tr>` +
+      items.map(k => `<tr><td>${k}</td><td>○ 옳다 &nbsp; ✕ 틀리다</td><td class=w></td></tr>`).join('') +
+      `<tr><td colspan=3 class=w style="height:auto">정답 ${esc(ans) || '__'} 의 조합과 내 O 표시가 같은가 ○예 ○아니오 → 다르면 어느 항목에서 갈렸나: ____</td></tr></table>`;
+  } else {
+    const kind = /않은|틀린/.test(txt) ? '적절하지 않은/틀린 것 (정답 1개가 왜 틀렸고 나머지는 왜 맞는지)' : '옳은/적절한 것 (나머지 4개가 왜 틀렸는지)';
+    tbl = `<div class=sec>선지별 정리 <small>${kind} · 틀린 선지는 어느 낱말이 틀렸는지(주체·개념·방향·수치) ○ 표시</small></div>` +
+      `<table class="ch soc5"><tr><th style="width:9mm">선지</th><th style="width:14mm"></th><th class=l>이 선지가 맞는/틀린 이유 (자료·개념의 근거)</th></tr>` +
+      CIRC.slice(1).map(c => `<tr class="${c === ans ? 'ok' : ''} ${c === my && c !== ans ? 'me' : ''}"><td>${c}</td><td>${c === ans ? '정답' : c === my ? '내 답' : ''}</td><td class=w></td></tr>`).join('') + '</table>';
+  }
+  return hdOf('') + top + tbl + `<div class=boxes><div class=box><div class=t>EBS 오답 강의 정리<small>강의에서 짚은 포인트 · 내가 몰랐던 것</small></div>${lines(6)}</div></div></div>`;
 }
 // 수학. 앞면: 문항 | 문제 분석(조건·구하는 것·쓰인 개념·막힌 지점)·확신도·원인 → 내 풀이 다시 쓰기. 뒷면: 해설 풀이 그림(sol_flow) + 해설과 비교 → 유사 문항 → EBS. docs 4-2
 function cardMath(i, q, hdOf, tagList) {
@@ -159,7 +189,7 @@ let IMG = f => '';
     `<td>${circ(i.marked)}</td><td>${esc(i.answer)}</td><td>○확신 ○반반 ○찍음</td><td></td></tr>`).join('');
   const head = leap
     ? `<h1>${esc(title)} 오답노트 — 1등급 업</h1><div class=sub>내 원점수 ${num(d.my_score)}점 · <b>${d.my_grade}등급</b> → 목표 <b>${d.target_grade}등급</b> (기준 집단 ${d.ref_n}명). 기준 집단은 대부분 맞히는데 내가 틀린 문항 ${items.length}개를 그 정답률 순으로 모았다. 이 문항들을 잡으면 한 등급이 오른다.</div>`
-    : `<h1>${esc(title)} 오답노트</h1><div class=sub>오답 ${items.length}문항${subj === '영어' ? ' (듣기 제외)' : ''} · 문항마다 한 쪽: ${subj === '영어' ? '읽기가 끊긴 곳을 찾고, 지문을 해석하고, 단어를 정리하고' : subj === '수학' ? '조건과 구하는 것을 정리하고, 막힌 지점을 찾고, 해설과 비교해 결정적 단서를 적고, 유사 문항을 풀어 보고' : '선지별로 왜 맞고 틀리는지 적고'}, 원인 유형을 고르고, 해설과 EBS 강의 내용을 내 말로 정리한다.</div>`;
+    : `<h1>${esc(title)} 오답노트</h1><div class=sub>오답 ${items.length}문항${subj === '영어' ? ' (듣기 제외)' : ''} · 문항마다 한 쪽: ${subj === '영어' ? '읽기가 끊긴 곳을 찾고, 지문을 해석하고, 단어를 정리하고' : subj === '수학' ? '조건과 구하는 것을 정리하고, 막힌 지점을 찾고, 해설과 비교해 결정적 단서를 적고, 유사 문항을 풀어 보고' : subj === '사회' ? '선지(보기 ㄱㄴㄷ)마다 왜 옳고 그른지 근거를 적고, 헷갈린 개념 둘을 나란히 놓고' : subj === '과학' ? '선지(보기 ㄱㄴㄷ)마다 왜 옳고 그른지 근거를 적고, 자료·실험에서 읽어야 했던 값과 쓰인 원리를 적고' : '선지별로 왜 맞고 틀리는지 적고'}, 원인 유형을 고르고, 해설과 EBS 강의 내용을 내 말로 정리한다.</div>`;
   let html = `<div class=pg><div class=who>학년/반/번호 <span>${esc(sid)}</span> 이름 <span>&nbsp;</span></div>${head}` +
     `<table><tr><th>번호</th><th class=l>영역</th><th>배점</th><th>전국 정답률</th>${refcol}<th>내 답</th><th>정답</th><th>그때 확신도</th><th>원인 번호</th></tr>${rows}</table>` +
     `<p class=sub style="margin-top:8px">전국 정답률은 성적통지표 구간(A 80% 이상 … E 20% 미만). '확신'인데 틀린 문항부터 정리한다.</p>` +
@@ -190,6 +220,7 @@ let IMG = f => '';
     const hdOf = tag => `<div class=pg><div class=hd>${i.q_no}번 <span class=tag>${num(i.points)}점 · ${meta}${tag}</span>${psg}<span class=ans>내 답<b>${my || '&nbsp;'}</b> 정답<b>${esc(ans) || '&nbsp;'}</b></span></div>`;
     if (subj === '영어') { html += cardEn(i, q, hdOf, tags(i), q.sentences?.length ? q.sentences : (ps[q.passage]?.sentences || [])); continue; }
     if (subj === '수학') { html += cardMath(i, q, hdOf, tags(i)); continue; }
+    if (subj === '사회' || subj === '과학') { html += cardSoc(i, q, hdOf, tags(i), ans, my, subj); continue; }
     const hd = hdOf('');
     html += `<div class=pg><div class=hd>${i.q_no}번 <span class=tag>${num(i.points)}점 · ${meta}</span>${psg}<span class=ans>내 답<b>${my || '&nbsp;'}</b> 정답<b>${esc(ans) || '&nbsp;'}</b></span></div>` +
       `<div class=top><div class=qimg>${q.images.map(img).join('')}</div><div class=box><div class=t>해설 정리<small>해설지를 읽고 핵심 근거·개념을 내 말로</small></div>${lines(12)}</div></div>${choices}` +
