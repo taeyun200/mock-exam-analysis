@@ -112,7 +112,20 @@ async function route(method, url, body, me, env, ctx) {
     const list = await rows(`select * from exams ${open == null ? '' : 'where is_open = ' + (open === '1' ? 1 : 0)} order by exam_code desc`);
     const kc = await rows('select exam_code, grade, count(*) as n from answer_keys group by exam_code, grade');
     const jobs = await rows('select exam_code, grade, status, finished_at, summary, warnings from ebs_jobs');
+    // OMR 제출 현황(이 서버 D1, 정답 DB 서버와 무관): 회차·학년별 제출 학교 수, 학생 수(학교마다 과목 응시 수의 최댓값), 칩 설명용 학교·과목별 인원
+    const subs = await rows(`select s.exam_code, s.grade, s.subject, s.school_code, sc.school_name, s.row_count
+      from submissions s join schools sc using (school_code) where s.is_active = 1 order by sc.school_name, s.subject`);
+    const subsOf = (code, g) => {
+      const by = new Map();
+      for (const r of subs.filter(r => r.exam_code === code && r.grade === g)) {
+        const o = by.get(r.school_code) ?? { name: r.school_name, max: 0, parts: [] };
+        o.max = Math.max(o.max, r.row_count ?? 0); o.parts.push(`${r.subject} ${r.row_count ?? 0}`); by.set(r.school_code, o);
+      }
+      return by.size ? { schools: by.size, students: [...by.values()].reduce((a, o) => a + o.max, 0),
+        detail: [...by.values()].map(o => `${o.name}: ${o.parts.join(' · ')}`).join('\n') } : null;
+    };
     const out = list.map(x => ({ ...x, opened: true,
+      subs: Object.fromEntries([1, 2, 3].map(g => [g, subsOf(x.exam_code, g)]).filter(([, v]) => v)),
       keys: Object.fromEntries(kc.filter(k => k.exam_code === x.exam_code).map(k => [k.grade, k.n])),
       ebs: Object.fromEntries(jobs.filter(j => j.exam_code === x.exam_code).map(j => [j.grade, { status: j.status, finished_at: j.finished_at, summary: j.summary, warnings: j.warnings }])) }));
     if (!q.get('status')) return out;
@@ -292,6 +305,7 @@ async function route(method, url, body, me, env, ctx) {
     ]);
     const U = new Map(units.map(u => [`${subject(u.subject)}|${u.q_no}`, u])), N = new Map(nat.map(n => [`${subject(n.subject)}|${n.q_no}`, n.difficulty]));
     return {
+      n_schools: new Set(scored.map(c => c.school_code)).size,   // 1이면 화면이 전체 비교를 숨긴다
       summary: schoolSummary(scored, me.school_code),
       items: itemStats(scored, me.school_code).map(i => ({ ...i, area: U.get(`${i.subject}|${i.q_no}`)?.area ?? null,
         unit: U.get(`${i.subject}|${i.q_no}`)?.unit ?? i.unit ?? null, nat: N.get(`${i.subject}|${i.q_no}`) ?? null })),

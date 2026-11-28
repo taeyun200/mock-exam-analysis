@@ -224,10 +224,10 @@
 
       <section>
         <h2>과목별 평균</h2>
-        <p class="muted">우리 학교와 참여교 전체의 원점수 평균입니다.</p>
+        <p class="muted" id="cmpSub">우리 학교와 참여교 전체의 원점수 평균입니다.</p>
         <div class="legend">
           <span><i style="background:var(--series-1)"></i>우리 학교</span>
-          <span><i style="background:var(--series-2)"></i>전체</span>
+          <span id="legendAll"><i style="background:var(--series-2)"></i>전체</span>
         </div>
         <div class="scroll" style="max-height:none"><div id="cmpChart"></div></div>
       </section>
@@ -319,8 +319,8 @@
       <h2>입력 현황</h2>
       <p class="muted">회차 × 학년, 기준은 정답 DB 서버(엑셀과 공용)라 이미 올라간 자료는 다시 올릴 필요가 없습니다.
         윗줄 = 가채점(EBS, 자동): <span class="chip ok">오답률 90</span><span class="chip ok">등급컷 54</span><span class="chip ok">단원 190</span>
-        아랫줄 = 실채점: <span class="chip ok">정답표 ✓</span><span class="chip ok">정답률 190</span><span class="chip ok">도수 ✓</span><span class="chip ok">등급점수 ✓</span>
-        (정답표 = 정답일람표, 정답률 = 성적통지표 A~E, 도수·등급점수 = 교육청 통계자료). 일부만 있으면 노랑(n/기대), 마우스를 올리면 자세한 내용.</p>
+        가운데 줄 = 실채점: <span class="chip ok">정답표 ✓</span><span class="chip ok">정답률 190</span><span class="chip ok">도수 ✓</span><span class="chip ok">등급점수 ✓</span>
+        (정답표 = 정답일람표, 정답률 = 성적통지표 A~E, 도수·등급점수 = 교육청 통계자료). 아랫줄 = 이 서버에 올라온 OMR 제출: <span class="chip ok">제출 1교 · 156명</span>(학교 수 · 학생 수, 마우스를 올리면 학교·과목별 인원). 일부만 있으면 노랑(n/기대), 마우스를 올리면 자세한 내용.</p>
       <div class="scroll"><table id="statusTable"></table></div>
 
       <h2 style="margin-top:22px">정답·배점표 업로드</h2>
@@ -468,9 +468,11 @@ const cnt = (label, n, want, tip) => n >= want ? `<span class="chip ok" title="$
   : n ? `<span class="chip warn" title="${tip}: ${n} / 기대 ${want}">${label} ${n}/${want}</span>` : `<span class="chip" title="${tip} 없음">${label} –</span>`;
 const flag = (label, ok, tip) => ok ? `<span class="chip ok" title="${tip} 있음">${label} ✓</span>` : `<span class="chip" title="${tip} 없음">${label} –</span>`;
 function gradeCell(x, g) {
-  const b = x.sb?.[g], n = x.keys?.[g], j = x.ebs?.[g];
-  if (x.sb === null) return '<td class="cell"><span class="chip bad" title="' + esc(x.sb_error ?? '') + '">정답 DB 서버 조회 실패</span></td>';
-  if (!b && !n && !j) return '<td class="none">–</td>';
+  const b = x.sb?.[g], n = x.keys?.[g], j = x.ebs?.[g], s = x.subs?.[g];
+  // 셋째 줄 = OMR 제출(이 서버 D1). 정답 DB 서버가 안 돼도 보인다. 마우스를 올리면 학교·과목별 인원.
+  const sub = s ? `<span class="chip ok" title="${esc(s.detail)}">제출 ${s.schools}교 · ${s.students}명</span>` : '<span class="chip" title="OMR 제출 없음">제출 –</span>';
+  if (x.sb === null) return `<td class="cell"><div><span class="chip bad" title="${esc(x.sb_error ?? '')}">정답 DB 서버 조회 실패</span></div><div>${sub}</div></td>`;
+  if (!b && !n && !j && !s) return '<td class="none">–</td>';
   const ebs = j?.status === 'running' ? '<span class="chip run" title="EBSi에서 가져오는 중">EBS ⏳</span>'
     : j?.status === 'error' ? `<span class="chip bad" title="${esc(j.summary)}">EBS ✗</span>`
     : cnt('오답률', b?.items ?? 0, 90, 'EBS 오답률 TOP15 (6과목×15)') + cnt('등급컷', b?.cuts ?? 0, 54, 'EBS 등급컷 (6과목×9등급)') + cnt('단원', b?.units ?? 0, 190, 'EBSi 문항별 단원 분류');
@@ -479,7 +481,7 @@ function gradeCell(x, g) {
   const key = b?.subjects >= 6 ? `<span class="chip ok" title="정답 DB 서버에 6과목 · ${local}">정답표 ✓</span>`
     : b?.subjects ? `<span class="chip warn" title="정답 DB 서버에 ${b.subjects}과목만 · ${local}">정답표 ${b.subjects}/6</span>`
     : `<span class="chip${n ? ' warn' : ''}" title="정답 DB 서버에 없음${n ? ' · 이 서버에만 ' + n + '문항' : ''}">정답표 –</span>`;
-  return `<td class="cell"><div>${ebs}${warn}</div><div>${key}${cnt('정답률', b?.diff ?? 0, 190, '전국 정답률 A~E (성적통지표)')}${flag('도수', b?.freq, '표준점수 도수분포')}${flag('등급점수', b?.cutpts, '등급구분점수')}</div></td>`;
+  return `<td class="cell"><div>${ebs}${warn}</div><div>${key}${cnt('정답률', b?.diff ?? 0, 190, '전국 정답률 A~E (성적통지표)')}${flag('도수', b?.freq, '표준점수 도수분포')}${flag('등급점수', b?.cutpts, '등급구분점수')}</div><div>${sub}</div></td>`;
 }
 const gradeHeads = '<th>1학년</th><th>2학년</th><th>3학년</th>';
 const gradeCells = x => [1, 2, 3].map(g => gradeCell(x, g)).join('');
@@ -788,7 +790,9 @@ async function read(file) {
   const wb = /.csv$/i.test(file.name)
     ? XLSX.read(decodeText(buf).replace(/^﻿/, ''), { type: 'string', raw: false })
     : XLSX.read(buf, { type: 'array', raw: false });
-  sheet = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', blankrows: false });
+  // 리딩 업체 통합 파일은 '영역별 성적'·'조합별 성적' 뒤 세 번째가 '문항별 표기(OX)'다. 그 시트가 있으면 그것, 없으면 첫 시트.
+  const omr = wb.SheetNames.find(n => /문항별|OX/i.test(n)) ?? wb.SheetNames[0];
+  sheet = XLSX.utils.sheet_to_json(wb.Sheets[omr], { header: 1, defval: '', blankrows: false });
   if (sheet.length < 3) return say($('checkMsg'), '내용이 거의 없는 파일입니다.');
   buildMapUI();
   remap();
@@ -998,14 +1002,14 @@ $('load').onclick = async () => {
   $('load').disabled = true; $('xlsx').disabled = true;
   say($('rMsg'), '불러오는 중…', 'ok');
   try {
-    const { summary, items, dists, scores, marks } = await api(`/api/report?exam=${encodeURIComponent(exam)}&grade=${grade}`);
+    const { summary, items, dists, scores, marks, n_schools } = await api(`/api/report?exam=${encodeURIComponent(exam)}&grade=${grade}`);
     if (!items.length) throw new Error('데이터가 없습니다. 회차가 개방되었고 제출이 있는지 확인하세요.');
     const subs = [...new Set(items.map(i => i.subject))].sort((a, b) => ORDER(a) - ORDER(b));
     data = {
       exam, name: `${$('rExam').selectedOptions[0].textContent} ${grade}학년`, subs, dists,
       summary: summary.sort((a, b) => ORDER(a.subject) - ORDER(b.subject)),
       items: items.sort((a, b) => ORDER(a.subject) - ORDER(b.subject) || a.q_no - b.q_no),
-      scores, marks,
+      scores, marks, single: (n_schools ?? 1) <= 1,   // 참여교가 우리 학교뿐: 전체 = 우리라 비교 지표를 숨긴다
     };
     render();
     $('dash').hidden = false;
@@ -1067,6 +1071,21 @@ function renderTiles() {
   $('dashSub').textContent = `${data.name} · ${me.school_name} · 참여교 전체 ${allTakers}명 중 우리 학교 ${nStu}명`;
   const tile = (k, v, s, color) =>
     `<div class="tile"><div class="k">${esc(k)}</div><div class="v"${color ? ` style="color:${color}"` : ''}>${esc(v)}</div><div class="s">${esc(s)}</div></div>`;
+  if (data.single) {   // 전체와의 차이 대신 득점률(평균/만점)로 약한·강한 과목을 고른다. 만점이 다른 과목(100·50)을 원점수로 견주지 않게.
+    const full = {}; data.items.forEach(i => { full[i.subject] = (full[i.subject] ?? 0) + (+i.points || 0); });
+    const rate = r => full[r.subject] ? (+r.my_mean || 0) / full[r.subject] : null;
+    const rated = data.summary.filter(r => rate(r) != null);
+    const lo = rated.length ? rated.reduce((a, b) => (rate(a) < rate(b) ? a : b)) : null;
+    const hi = rated.length ? rated.reduce((a, b) => (rate(a) > rate(b) ? a : b)) : null;
+    $('dashSub').textContent = `${data.name} · ${me.school_name} ${nStu}명 · 지금은 참여교가 우리 학교뿐입니다. 다른 학교 자료가 올라오면 전체와의 비교가 함께 표시됩니다.`;
+    $('tiles').innerHTML = [
+      tile('응시 학생', nStu + '명', `${data.subs.length}개 과목`),
+      lo ? tile('득점률 가장 낮은 과목', lo.subject, `평균 ${num(lo.my_mean)} / ${full[lo.subject]}점 (${pct(rate(lo))})`, 'var(--critical)') : '',
+      hi ? tile('득점률 가장 높은 과목', hi.subject, `평균 ${num(hi.my_mean)} / ${full[hi.subject]}점 (${pct(rate(hi))})`, 'var(--good)') : '',
+      tile('변별력 낮은 문항', dull + '개', '변별도 0.2 미만'),
+    ].join('');
+    return;
+  }
   $('tiles').innerHTML = [
     tile('응시 학생', nStu + '명', `${data.subs.length}개 과목`),
     worst ? tile('가장 약한 과목', worst.subject, `전체 평균 대비 ${num(worst.gap)}점`, worst.gap < 0 ? 'var(--critical)' : null) : '',
@@ -1091,20 +1110,24 @@ function renderCompare() {
     const t = svgEl('text', { x: P.l - 8, y: yy + 4, 'text-anchor': 'end' });
     t.textContent = v.toFixed(0); svg.append(t);
   }
-  const band = iw / rows.length, bw = Math.min(26, band / 3.2);
+  const series = [['my_mean', 'var(--series-1)', '우리 학교'], ['all_mean', 'var(--series-2)', '전체']].slice(0, data.single ? 1 : 2);
+  $('legendAll').hidden = data.single;
+  $('cmpSub').textContent = data.single ? '우리 학교의 과목별 원점수 평균입니다. 참여교가 더 생기면 전체 평균이 나란히 표시됩니다.' : '우리 학교와 참여교 전체의 원점수 평균입니다.';
+  const band = iw / rows.length, bw = Math.min(26, band / 3.2), k = series.length;
   rows.forEach((r, i) => {
-    const cx = P.l + band * (i + 0.5);
-    [['my_mean', 'var(--series-1)', '우리 학교'], ['all_mean', 'var(--series-2)', '전체']].forEach(([k, col, label], j) => {
-      const v = +r[k] || 0;
-      const x = cx - bw - 1 + j * (bw + 2);            // 막대 사이 2px 간격
+    const cx = P.l + band * (i + 0.5), x0 = cx - (k * bw + (k - 1) * 2) / 2;   // 막대 묶음을 가운데에, 사이 2px
+    series.forEach(([key, col, label], j) => {
+      const v = +r[key] || 0, x = x0 + j * (bw + 2);
       const bar = vbar(x, y(v), bw, P.t + ih - y(v), col);
-      hover(bar, `${r.subject} · ${label}\n평균 ${num(r[k])}점 (${k === 'my_mean' ? r.my_takers : r.all_takers}명)`);
+      hover(bar, `${r.subject} · ${label}\n평균 ${num(r[key])}점 (${key === 'my_mean' ? r.my_takers : r.all_takers}명)`);
       svg.append(bar);
-      const t = svgEl('text', { x: x + bw / 2, y: y(v) - 5, 'text-anchor': 'middle', class: 'val' });
-      t.textContent = num(r[k]); svg.append(t);        // 2계열뿐이므로 직접 라벨
+      // 값 라벨: 두 계열이면 왼쪽 값은 왼끝, 오른쪽 값은 오른끝에 붙여 값이 비슷해도 글자가 겹치지 않게
+      const t = svgEl('text', { x: k === 1 ? x + bw / 2 : j === 0 ? x + bw - 3 : x + 3, y: y(v) - 5, 'text-anchor': k === 1 ? 'middle' : j === 0 ? 'end' : 'start', class: 'val' });
+      t.textContent = num(r[key]); svg.append(t);
     });
     const lab = svgEl('text', { x: cx, y: H - 20, 'text-anchor': 'middle' });
     lab.textContent = r.subject; svg.append(lab);
+    if (data.single) return;                           // 전체가 없으니 차이 표기도 없다
     const gap = svgEl('text', { x: cx, y: H - 6, 'text-anchor': 'middle' });
     gap.textContent = (+r.gap > 0 ? '+' : '') + num(r.gap);
     gap.setAttribute('fill', +r.gap < 0 ? 'var(--critical)' : 'var(--good)');
@@ -1124,7 +1147,7 @@ function renderPriority() {
       rows.map(r => `<tr class="${r.gap <= -0.10 ? 'flag' : ''}"><td class="l">${esc(r.subject)}</td><td class="l">${r.q_no}번</td>
         <td>${num(r.points)}</td><td class="weak">${pct(r.my_p_value)}</td><td>${pct(r.p_value)}</td>
         <td class="weak">${pp(r.gap)}</td><td>${num(r.discrimination)}</td></tr>`).join('')
-    : '<tr><td class="l">전체보다 크게 낮은 문항이 없습니다.</td></tr>';
+    : `<tr><td class="l">${data.single ? '참여교가 우리 학교뿐이라 전체와 비교할 수 없습니다. 다른 학교 자료가 올라오면 표시됩니다.' : '전체보다 크게 낮은 문항이 없습니다.'}</td></tr>`;
 }
 
 function renderAttention() {
@@ -1150,15 +1173,15 @@ function renderSubject() {
   renderAreas(rows, sub);
   renderClasses(sub);
 
+  const cmp = !data.single;   // 참여교가 우리 학교뿐이면 충북(전체)·차이 열은 우리 정답률과 같으므로 뺀다
   $('itemTable').innerHTML =
-    '<tr><th class="l">문항</th><th class="l">영역</th><th class="l">단원</th><th class="l">유형</th><th>배점</th><th>충북 정답률</th><th>우리 정답률</th>' +
-    '<th>차이</th><th>전국</th><th>변별도</th><th>D지수</th><th>무응답률</th></tr>' +
+    '<tr><th class="l">문항</th><th class="l">영역</th><th class="l">단원</th><th class="l">유형</th><th>배점</th>' + (cmp ? '<th>충북 정답률</th><th>우리 정답률</th><th>차이</th>' : '<th>정답률</th>') +
+    '<th>전국</th><th>변별도</th><th>D지수</th><th>무응답률</th></tr>' +
     rows.map(r => {
-      const gap = r.my_p_value == null ? null : r.my_p_value - r.p_value;
+      const gap = !cmp || r.my_p_value == null ? null : r.my_p_value - r.p_value;
       const cls = gap == null ? '' : (gap <= -0.10 ? 'flag' : gap >= 0.10 ? 'good-bg' : '');
       return `<tr class="${cls}"><td class="l">${r.q_no}</td><td class="l">${esc(r.area ?? '')}</td><td class="l">${esc(r.unit ?? '')}</td><td class="l">${r.q_type === 'SA' ? '단답' : '객관'}</td>
-        <td>${num(r.points)}</td><td>${pct(r.p_value)}</td><td>${pct(r.my_p_value)}</td>
-        <td>${pp(gap)}</td><td>${natLabel(r.nat)}</td><td>${num(r.discrimination)}</td><td>${num(r.d_index)}</td><td>${pct(r.blank_rate)}</td></tr>`;
+        <td>${num(r.points)}</td>${cmp ? `<td>${pct(r.p_value)}</td><td>${pct(r.my_p_value)}</td><td>${pp(gap)}</td>` : `<td>${pct(r.my_p_value ?? r.p_value)}</td>`}<td>${natLabel(r.nat)}</td><td>${num(r.discrimination)}</td><td>${num(r.d_index)}</td><td>${pct(r.blank_rate)}</td></tr>`;
     }).join('');
 
   const d = (data.dists[sub] ?? []).slice().sort((a, b) => a.q_no - b.q_no || String(a.choice).localeCompare(String(b.choice)));
@@ -1186,7 +1209,7 @@ function renderAreas(rows, sub) {
     const items = rows.filter(r => r.area === area).sort((a, b) => a.q_no - b.q_no);
     const my = items.map(r => +r.my_p_value).filter(v => !isNaN(v)), all = items.map(r => +r.p_value), nat = items.map(r => natMid(r.nat)).filter(v => v != null);
     const sec = document.createElement('div');
-    sec.innerHTML = `<h3 style="margin:14px 0 4px">${esc(area)} <span class="muted" style="font-weight:normal">· ${items.length}문항 · 평균 정답률 우리 ${pct(mean(my))} · 충북 ${pct(mean(all))}${nat.length ? ' · 전국(구간 중앙) ' + pct(mean(nat)) : ''}</span></h3>`;
+    sec.innerHTML = `<h3 style="margin:14px 0 4px">${esc(area)} <span class="muted" style="font-weight:normal">· ${items.length}문항 · ${data.single ? '평균 정답률 ' + pct(mean(my)) : `평균 정답률 우리 ${pct(mean(my))} · 충북 ${pct(mean(all))}`}${nat.length ? ' · 전국(구간 중앙) ' + pct(mean(nat)) : ''}</span></h3>`;
     box.append(sec);
 
     const W = Math.max(420, 60 + items.length * 44), H = 220, P = { t: 14, r: 12, b: 34, l: 44 };
@@ -1205,9 +1228,9 @@ function renderAreas(rows, sub) {
         const rect = svgEl('rect', { x: cx - bandW / 2 + 3, y: y(hi), width: bandW - 6, height: y(lo) - y(hi), fill: 'var(--ink-2)', opacity: 0.12 });
         hover(rect, `${r.q_no}번 전국 정답률 ${natLabel(r.nat)}`); svg.append(rect);
       }
-      [['my_p_value', 'var(--series-1)', '우리 학교'], ['p_value', 'var(--series-2)', '충북']].forEach(([k, col, label], j) => {
+      [['my_p_value', 'var(--series-1)', '우리 학교'], ['p_value', 'var(--series-2)', '충북']].slice(0, data.single ? 1 : 2).forEach(([k, col, label], j) => {
         if (r[k] == null) return;
-        const v = +r[k], x = cx - bw - 1 + j * (bw + 2);
+        const v = +r[k], x = data.single ? cx - bw / 2 : cx - bw - 1 + j * (bw + 2);
         const bar = vbar(x, y(v), bw, P.t + ih - y(v), col);
         hover(bar, `${r.q_no}번 · ${esc(r.unit ?? '')}\n${label} 정답률 ${pct(v)}${r.nat ? ' · 전국 ' + natLabel(r.nat) : ''}`);
         svg.append(bar);
@@ -1220,7 +1243,7 @@ function renderAreas(rows, sub) {
 
     // A~E 분포: 각 집단의 정답률을 같은 구간으로 묶어 문항 수를 센다
     const count = vals => Object.fromEntries(Object.keys(NAT).map(k => [k, vals.filter(b => b === k).length]));
-    const dist = [['우리 학교', count(items.map(r => band(r.my_p_value)))], ['충북', count(items.map(r => band(r.p_value)))], ['전국', count(items.map(r => r.nat))]];
+    const dist = [['우리 학교', count(items.map(r => band(r.my_p_value)))], ['충북', count(items.map(r => band(r.p_value)))], ['전국', count(items.map(r => r.nat))]].filter(([n]) => !(data.single && n === '충북'));
     const tbl = document.createElement('table'); tbl.className = 'num';
     tbl.innerHTML = '<tr><th class="l">정답률 구간</th>' + Object.keys(NAT).map(k => `<th>${k} ${natLabel(k).slice(3, -1)}</th>`).join('') + '</tr>' +
       dist.map(([n, c]) => `<tr><td class="l">${n}</td>` + Object.keys(NAT).map(k => `<td>${c[k] || ''}</td>`).join('') + '</tr>').join('');
@@ -1277,7 +1300,7 @@ function renderQmap(rows, sub) {
   });
   svg.append(svgEl('line', { x1: P.l, x2: W - P.r, y1: P.t + ih, y2: P.t + ih, class: 'axis' }));
   const xl = svgEl('text', { x: P.l + iw / 2, y: H - 4, 'text-anchor': 'middle' });
-  xl.textContent = '전체 정답률 →'; svg.append(xl);
+  xl.textContent = data.single ? '정답률 →' : '전체 정답률 →'; svg.append(xl);
   $('qmap').replaceChildren(svg);
 }
 
@@ -1318,7 +1341,7 @@ function renderClasses(sub) {
     svg.append(svgEl('line', { x1: P.l, x2: W - P.r, y1: y(+all), y2: y(+all),
       stroke: 'var(--series-2)', 'stroke-width': 2, 'stroke-dasharray': '5 4' }));
     const t = svgEl('text', { x: W - P.r, y: y(+all) - 5, 'text-anchor': 'end' });
-    t.textContent = `전체 평균 ${num(all)}`; t.setAttribute('fill', 'var(--series-2)'); svg.append(t);
+    t.textContent = `${data.single ? '학교 평균' : '전체 평균'} ${num(all)}`; t.setAttribute('fill', 'var(--series-2)'); svg.append(t);
   }
   svg.append(svgEl('line', { x1: P.l, x2: W - P.r, y1: P.t + ih, y2: P.t + ih, class: 'axis' }));
   $('classChart').replaceChildren(svg);
